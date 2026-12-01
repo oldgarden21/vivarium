@@ -206,6 +206,9 @@ h3.sec small{font-weight:500;color:var(--muted)}
 .popchips .up b{color:var(--good)}.popchips .dn b,.popchips .gone b{color:var(--bad)}.popchips .gone{text-decoration:line-through}
 .simlog{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:12.5px;line-height:1.5}
 .simlog li{background:var(--panel2);border-radius:8px;padding:5px 9px}
+#rankBtn{flex:none;white-space:nowrap}
+#rankov{position:fixed;inset:0;z-index:45;background:rgba(10,20,15,.7);display:grid;place-items:center;padding:16px}
+.rankbox{background:var(--panel);color:var(--ink);border-radius:16px;padding:18px;width:min(460px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
 #who{display:flex;gap:8px;flex-wrap:wrap}
 #who select,#who input{font:inherit;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.94);color:#1C2A23}
 #who input{flex:1;min-width:120px}
@@ -239,6 +242,7 @@ h3.sec small{font-weight:500;color:var(--muted)}
   <header id="topbar">
     <button id="brand" type="button" title="처음 화면으로">나만의 비바리움</button>
     <ol id="steps"></ol>
+    <button class="btn small" id="rankBtn" type="button" hidden>우리 반 순위</button>
     <div id="school"><img id="schoolImg" alt=""><span>대구동변초등학교</span></div>
   </header>
   <main id="main">
@@ -280,6 +284,7 @@ h3.sec small{font-weight:500;color:var(--muted)}
         <button class="go" id="start" type="button">시작하기</button>
         <button class="alt" id="resume" type="button" hidden>이어서 만들기</button>
         <button class="alt" id="demo" type="button">완성 예시 둘러보기</button>
+        <button class="alt" id="rankT" type="button" hidden>우리 반 순위</button>
       </div>
     </div>
     <img id="mascot" alt="솔이와 달이">
@@ -2883,13 +2888,14 @@ function whoOK() {
 function whoInit() {
   if (!API_URL) return;
   const box = document.getElementById("who"); box.hidden = false;
+  ["rankBtn", "rankT"].forEach((id) => { const b = document.getElementById(id); b.hidden = false; b.addEventListener("click", rankOpen); });
   const g = document.getElementById("wGrade"), c = document.getElementById("wClass");
   g.innerHTML = `<option value="">학년</option>` + [1, 2, 3, 4, 5, 6].map((v) => `<option value="${v}">${v}학년</option>`).join("");
   c.innerHTML = `<option value="">반</option>` + Array.from({ length: 15 }, (_, i) => `<option value="${i + 1}">${i + 1}반</option>`).join("");
   const m = /^(\d)-(\d{1,2})$/.exec(who.cls); if (m) { g.value = m[1]; c.value = m[2]; }
   document.getElementById("wName").value = who.name;
 }
-function lbHTML() {
+function lbHTML(all) {
   if (!who.cls) return `<p class="empty">처음 화면에서 학년, 반, 이름을 적으면 우리 반 순위를 볼 수 있어요.</p>`;
   let h = lb.send ? `<p class="desc" style="margin:0 0 8px">${lb.send}</p>` : "";
   if (lb.status === "loading") return h + `<p class="empty">순위를 불러오고 있어요…</p>`;
@@ -2898,10 +2904,28 @@ function lbHTML() {
   if (!lb.rows.length) return h + `<p class="empty">아직 올라온 점수가 없어요. 30일 관찰을 마치면 점수가 올라가요.</p>`;
   const mine = lb.rows.findIndex((r) => r.name === who.name);
   const row = (r, i) => `<li class="${i === mine ? "me" : ""}"><b>${i + 1}</b><span class="nm">${esc(r.name)}${i === mine ? " (나)" : ""}<small>${esc(r.vname)}</small></span><span class="sc">${Math.round(Number(r.score) || 0)}점</span></li>`;
-  h += `<ol class="lb">${lb.rows.slice(0, TOP_N).map(row).join("")}${mine >= TOP_N ? `<li class="gap">…</li>` + row(lb.rows[mine], mine) : ""}</ol>`;
+  h += all ? `<ol class="lb">${lb.rows.map(row).join("")}</ol>` : `<ol class="lb">${lb.rows.slice(0, TOP_N).map(row).join("")}${mine >= TOP_N ? `<li class="gap">…</li>` + row(lb.rows[mine], mine) : ""}</ol>`;
   return h + `<p class="desc">한 사람의 가장 높은 점수로 순위를 매겨요. 지금까지 ${lb.rows.length}명이 올렸어요.</p>`;
 }
-function lbDraw() { const el = document.getElementById("lbBox"); if (el) el.innerHTML = lbHTML(); }
+function lbDraw() { const el = document.getElementById("lbBox"); if (el) el.innerHTML = lbHTML(); rankDraw(); }
+function rankDraw() {
+  const ov = document.getElementById("rankov"); if (!ov || ov.hidden) return;
+  ov.innerHTML = `<div class="rankbox" role="dialog" aria-label="우리 반 순위"><div><div class="eyebrow">${esc(clsLabel())}</div><h2 class="ptitle">우리 반 순위</h2></div><div>${lbHTML(true)}</div><div style="display:flex;gap:8px"><button type="button" class="btn" id="rankRe">새로 고침</button><button type="button" class="btn primary" id="rankX">닫기</button></div></div>`;
+  ov.querySelector("#rankRe").onclick = () => lbFetch();
+  ov.querySelector("#rankX").onclick = () => { ov.hidden = true; };
+}
+function rankOpen() {
+  if (!API_URL) return;
+  if (!document.getElementById("title").hidden) {
+    const g = document.getElementById("wGrade").value, c = document.getElementById("wClass").value;
+    if (!g || !c) { toast("학년과 반을 먼저 골라 주세요.", true); return; }
+    if (who.cls !== g + "-" + c) { who = { cls: g + "-" + c, name: document.getElementById("wName").value.replace(/[<>]/g, "").trim().slice(0, 12) }; lb.rows = []; lb.status = "idle"; lb.send = ""; }
+  }
+  if (!who.cls) { toast("처음 화면에서 학년과 반을 먼저 골라 주세요.", true); return; }
+  let ov = document.getElementById("rankov");
+  if (!ov) { ov = document.createElement("div"); ov.id = "rankov"; document.body.appendChild(ov); ov.addEventListener("click", (e) => { if (e.target === ov) ov.hidden = true; }); }
+  ov.hidden = false; rankDraw(); lbFetch();
+}
 function lbSection() {
   return `<div><h3 class="sec">우리 반 순위 <small>${esc(clsLabel())}</small><button type="button" class="btn small" data-act="lb">새로 고침</button></h3><div id="lbBox">${lbHTML()}</div></div>`;
 }
