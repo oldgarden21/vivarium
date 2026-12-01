@@ -210,7 +210,12 @@ h3.sec small{font-weight:500;color:var(--muted)}
 #rankov{position:fixed;inset:0;z-index:45;background:rgba(10,20,15,.7);display:grid;place-items:center;padding:16px}
 .rankbox{background:var(--panel);color:var(--ink);border-radius:16px;padding:18px;width:min(460px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
 #who{display:flex;gap:8px;flex-wrap:wrap}
-#who select,#who input{font:inherit;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.94);color:#1C2A23}
+#who{align-items:center}
+#who .wlab{font-weight:700;font-size:16px;color:#F3F7F2}
+#wBtns{display:flex;gap:6px}
+#who .wc,#who input{font:inherit;font-size:16px;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.94);color:#1C2A23}
+#who .wc{font-weight:700;min-width:58px}
+#who .wc.on{background:#F5C451;border-color:#F5C451}
 #who input{flex:1;min-width:120px}
 .lb{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 .lb li{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:10px;padding:7px 10px;font-size:13px}
@@ -279,7 +284,7 @@ h3.sec small{font-weight:500;color:var(--muted)}
       <h1>나만의 생태계<br><em>비바리움</em> 만들기</h1>
       <p>유리통을 고르고, 흙과 물과 빛을 채우고, 식물과 동물과 분해자를 차례로 옮겨 심어 보세요. 다 만들면 생태계가 얼마나 건강한지 점검하고 30일 동안의 변화를 관찰할 수 있어요.</p>
       <ol><li>1 통 고르기</li><li>2 비생물 요소</li><li>3 생산자</li><li>4 소비자</li><li>5 분해자</li><li>6 관찰하기</li></ol>
-      <div id="who" hidden><select id="wGrade" aria-label="학년"></select><select id="wClass" aria-label="반"></select><input id="wName" maxlength="12" autocomplete="off" placeholder="이름" aria-label="이름"></div>
+      <div id="who" hidden><input type="hidden" id="wGrade" value="4"><input type="hidden" id="wClass" value=""><span class="wlab">4학년</span><span id="wBtns" role="group" aria-label="반 고르기"><button type="button" class="wc" data-c="1">1반</button><button type="button" class="wc" data-c="2">2반</button><button type="button" class="wc" data-c="3">3반</button></span><input id="wName" maxlength="12" autocomplete="off" placeholder="이름" aria-label="이름"></div>
       <div class="acts">
         <button class="go" id="start" type="button">시작하기</button>
         <button class="alt" id="resume" type="button" hidden>이어서 만들기</button>
@@ -2879,7 +2884,7 @@ const authorLabel = () => (API_URL && clsLabel() ? `${clsLabel()} ${authorName()
 function whoOK() {
   if (!API_URL) return true;
   const g = document.getElementById("wGrade").value, c = document.getElementById("wClass").value, n = document.getElementById("wName").value.replace(/[<>]/g, "").trim().slice(0, 12);
-  if (!g || !c || !n) { toast("학년, 반, 이름을 먼저 적어 주세요.", true); return false; }
+  if (!g || !c || !n) { toast("반을 고르고 이름을 적어 주세요.", true); return false; }
   if (who.cls !== g + "-" + c) { lb.status = "idle"; lb.rows = []; lb.cls = ""; }
   who = { cls: g + "-" + c, name: n }; lb.send = "";
   try { localStorage.setItem(WHO_KEY, JSON.stringify(who)); } catch (err) { /* 무시 */ }
@@ -2889,14 +2894,14 @@ function whoInit() {
   if (!API_URL) return;
   const box = document.getElementById("who"); box.hidden = false;
   ["rankBtn", "rankT"].forEach((id) => { const b = document.getElementById(id); b.hidden = false; b.addEventListener("click", rankOpen); });
-  const g = document.getElementById("wGrade"), c = document.getElementById("wClass");
-  g.innerHTML = `<option value="">학년</option>` + [1, 2, 3, 4, 5, 6].map((v) => `<option value="${v}">${v}학년</option>`).join("");
-  c.innerHTML = `<option value="">반</option>` + Array.from({ length: 15 }, (_, i) => `<option value="${i + 1}">${i + 1}반</option>`).join("");
-  const m = /^(\d)-(\d{1,2})$/.exec(who.cls); if (m) { g.value = m[1]; c.value = m[2]; }
+  const m = /^4-([123])$/.exec(who.cls); if (!m) who.cls = "";
+  const setC = (v) => { document.getElementById("wClass").value = v; document.querySelectorAll("#wBtns .wc").forEach((x) => { const on = x.dataset.c === v; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); };
+  setC(m ? m[1] : "");
+  document.getElementById("wBtns").addEventListener("click", (e) => { const x = e.target.closest(".wc"); if (x) setC(x.dataset.c); });
   document.getElementById("wName").value = who.name;
 }
 function lbHTML(all) {
-  if (!who.cls) return `<p class="empty">처음 화면에서 학년, 반, 이름을 적으면 우리 반 순위를 볼 수 있어요.</p>`;
+  if (!who.cls) return `<p class="empty">처음 화면에서 반을 고르고 이름을 적으면 우리 반 순위를 볼 수 있어요.</p>`;
   let h = lb.send ? `<p class="desc" style="margin:0 0 8px">${lb.send}</p>` : "";
   if (lb.status === "loading") return h + `<p class="empty">순위를 불러오고 있어요…</p>`;
   if (lb.status === "err") return h + `<p class="empty">순위를 불러오지 못했어요. 인터넷 연결을 확인하고 '새로 고침'을 눌러 주세요.</p>`;
@@ -2918,10 +2923,10 @@ function rankOpen() {
   if (!API_URL) return;
   if (!document.getElementById("title").hidden) {
     const g = document.getElementById("wGrade").value, c = document.getElementById("wClass").value;
-    if (!g || !c) { toast("학년과 반을 먼저 골라 주세요.", true); return; }
+    if (!g || !c) { toast("반을 먼저 골라 주세요.", true); return; }
     if (who.cls !== g + "-" + c) { who = { cls: g + "-" + c, name: document.getElementById("wName").value.replace(/[<>]/g, "").trim().slice(0, 12) }; lb.rows = []; lb.status = "idle"; lb.send = ""; }
   }
-  if (!who.cls) { toast("처음 화면에서 학년과 반을 먼저 골라 주세요.", true); return; }
+  if (!who.cls) { toast("처음 화면에서 반을 먼저 골라 주세요.", true); return; }
   let ov = document.getElementById("rankov");
   if (!ov) { ov = document.createElement("div"); ov.id = "rankov"; document.body.appendChild(ov); ov.addEventListener("click", (e) => { if (e.target === ov) ov.hidden = true; }); }
   ov.hidden = false; rankDraw(); lbFetch();
