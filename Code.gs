@@ -69,7 +69,8 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    sheet_().appendRow([new Date(), cls, name, num_(d.score), num_(d.design), num_(d.obs), clean_(d.vname, 20), clean_(d.eco, 10)]);
+    // 앞에 작은따옴표를 붙여 글자로 저장합니다(4-2가 날짜로 바뀌는 것을 막음).
+    sheet_().appendRow([new Date(), "'" + cls, "'" + name, num_(d.score), num_(d.design), num_(d.obs), "'" + clean_(d.vname, 20), "'" + clean_(d.eco, 10)]);
   } finally {
     lock.releaseLock();
   }
